@@ -602,7 +602,7 @@ export default function App() {
   });
 
   const [supabaseConfig, setSupabaseConfig] = useState({
-    url: 'https://your-project.supabase.co',
+    url: import.meta.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co',
     anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
     connected: false,
     unsplashKey: '',
@@ -614,14 +614,14 @@ export default function App() {
   useEffect(() => {
     if (!supabase) return;
     const loadData = async () => {
-      const { data: tData } = await supabase
+      const { data: tData, error: tErr } = await supabase
         .from('content_topics')
         .select('*')
         .order('created_at', { ascending: false });
-      if (tData && tData.length > 0) setTopics(tData);
+      if (!tErr && tData) setTopics(tData);
 
-      const { data: pData } = await supabase.from('prompt_templates').select('*');
-      if (pData && pData.length > 0) {
+      const { data: pData, error: pErr } = await supabase.from('prompt_templates').select('*');
+      if (!pErr && pData && pData.length > 0) {
         const mapped = { ...DEFAULT_TEMPLATES };
         pData.forEach((row) => {
           mapped[row.content_type] = {
@@ -633,14 +633,14 @@ export default function App() {
         setTemplates(mapped);
       }
 
-      const { data: aData } = await supabase
+      const { data: aData, error: aErr } = await supabase
         .from('articles')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(20);
-      if (aData && aData.length > 0) {
+        .limit(30);
+      if (!aErr && aData) {
         setArticles(aData);
-        setSelectedArticle(aData[0]);
+        setSelectedArticle(aData[0] || null);
       }
     };
     loadData();
@@ -681,16 +681,24 @@ export default function App() {
     });
   }, [topics, searchQuery, filterType]);
 
-  const handleAddTopic = (e) => {
+  const handleAddTopic = async (e) => {
     e.preventDefault();
     if (!newTopic.keyword.trim()) return;
-    const item = {
-      id: `top-${Date.now()}`,
-      ...newTopic,
-      status: 'pending',
-      created_at: 'Baru saja',
-    };
-    setTopics([item, ...topics]);
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('content_topics')
+        .insert([{ ...newTopic, status: 'pending', source_type: 'manual' }])
+        .select()
+        .single();
+      if (error) {
+        showToast('Gagal simpan ke Supabase: ' + error.message, 'info');
+        return;
+      }
+      setTopics([data, ...topics]);
+    } else {
+      const item = { id: `top-${Date.now()}`, ...newTopic, status: 'pending', created_at: 'Baru saja' };
+      setTopics([item, ...topics]);
+    }
     setNewTopic({
       keyword: '',
       content_type: 'tutorial',
@@ -702,12 +710,28 @@ export default function App() {
     showToast('Topik baru ditambahkan ke antrean.');
   };
 
-  const handleDeleteTopic = (id) => {
+  const handleDeleteTopic = async (id) => {
+    if (supabase) {
+      await supabase.from('content_topics').delete().eq('id', id);
+    }
     setTopics(topics.filter((t) => t.id !== id));
     showToast('Topik dihapus dari antrean.', 'info');
   };
 
-  const handleSaveTemplate = () => {
+  const handleSaveTemplate = async () => {
+    if (supabase) {
+      const tpl = templates[selectedTemplateKey];
+      const { error } = await supabase.from('prompt_templates').upsert({
+        content_type: selectedTemplateKey,
+        name: tpl.name,
+        description: tpl.description,
+        system_prompt: tpl.system_prompt,
+      });
+      if (error) {
+        showToast('Gagal simpan prompt: ' + error.message, 'info');
+        return;
+      }
+    }
     showToast(`Template "${templates[selectedTemplateKey].name}" tersimpan.`);
   };
 
@@ -998,9 +1022,14 @@ Sebagai patokan praktis, pilih opsi yang paling sedikit menimbulkan hambatan bag
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const toggleArticleStatus = (id) => {
+  const toggleArticleStatus = async (id) => {
+    const current = articles.find((a) => a.id === id);
+    const nextStatus = current?.status === 'draft' ? 'published' : 'draft';
+    if (supabase) {
+      await supabase.from('articles').update({ status: nextStatus }).eq('id', id);
+    }
     const updated = articles.map((a) =>
-      a.id === id ? { ...a, status: a.status === 'draft' ? 'published' : 'draft' } : a
+      a.id === id ? { ...a, status: nextStatus } : a
     );
     setArticles(updated);
     if (selectedArticle?.id === id) {
@@ -1247,7 +1276,9 @@ Sebagai patokan praktis, pilih opsi yang paling sedikit menimbulkan hambatan bag
                 <Database className="w-3.5 h-3.5 text-blue-400" />
                 Mode Preview
               </span>
-              <span className="text-amber-400 font-medium">Lokal</span>
+              <span className={`font-medium ${dbMode === 'supabase' ? 'text-emerald-400' : 'text-amber-400'}`}>
+                {dbMode === 'supabase' ? 'Supabase (Live)' : 'Lokal (Demo)'}
+              </span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed mb-3">
               Jalankan simulasi untuk melihat hasil alur 2-pass Gemini worker.
