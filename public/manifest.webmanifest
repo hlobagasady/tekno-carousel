@@ -1,0 +1,20 @@
+{
+  "name": "TeknoStudio — TeknoTemu",
+  "short_name": "TeknoStudio",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#2589EB",
+  "icons": [
+    {
+      "src": "/mascot/avatar.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/mascot/avatar.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
