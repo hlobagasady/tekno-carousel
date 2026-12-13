@@ -1056,6 +1056,7 @@ Sebagai patokan praktis, pilih opsi yang paling sedikit menimbulkan hambatan bag
         highlight_words: extractHighlightWords(hookHeadline),
         body: article.excerpt || 'Geser ke samping untuk cek poin pentingnya.',
         expression: pickExpressionForText(hookHeadline, 'HOOK'),
+        image_url: article.cover_image || article.cover_image_url || SLIDE1_COVER_IMG,
       },
       ...paragraphs.slice(0, 4).map((para, idx) => {
         const hl = (article.outline && article.outline[idx]) || `Poin Penting #${idx + 1}`;
@@ -1110,7 +1111,7 @@ Sebagai patokan praktis, pilih opsi yang paling sedikit menimbulkan hambatan bag
         slideIdx,
         slides.length,
         AVATAR_IMG,
-        SLIDE1_COVER_IMG,
+        selectedArticle.cover_image || selectedArticle.cover_image_url || SLIDE1_COVER_IMG,
         MASCOT_EXPRESSIONS[exprKey].src
       );
       triggerBlobDownload(blob, `slide-${sl.slide_no}.png`);
@@ -1134,7 +1135,7 @@ Sebagai patokan praktis, pilih opsi yang paling sedikit menimbulkan hambatan bag
           i,
           slides.length,
           AVATAR_IMG,
-          SLIDE1_COVER_IMG,
+          selectedArticle.cover_image || selectedArticle.cover_image_url || SLIDE1_COVER_IMG,
           MASCOT_EXPRESSIONS[exprKey].src
         );
         const buf = new Uint8Array(await blob.arrayBuffer());
@@ -1758,7 +1759,7 @@ Sebagai patokan praktis, pilih opsi yang paling sedikit menimbulkan hambatan bag
                                   {isHook ? (
                                     <>
                                       <img
-                                        src={slide.image_url || SLIDE1_COVER_IMG}
+                                        src={slide.image_url || selectedArticle.cover_image || selectedArticle.cover_image_url || SLIDE1_COVER_IMG}
                                         alt="Unsplash Cover"
                                         className="absolute inset-0 w-full h-full object-cover"
                                       />
